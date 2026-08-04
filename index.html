@@ -22,7 +22,7 @@
             min-height: 100vh;
         }
 
-        /* Header & Navigation using the app's vivid orange */
+        /* Header & Navigation */
         header {
             background-color: #FD4C00;
             color: #fff;
@@ -52,7 +52,7 @@
 
         /* Main Section */
         main {
-            max-width: 800px;
+            max-width: 900px;
             width: 90%;
             margin: 3rem auto;
             padding: 2rem;
@@ -63,9 +63,18 @@
             text-align: center;
         }
 
-        /* Download Button with Image & Click Animation */
+        /* Container for grid layout */
+        #app-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-top: 2rem;
+        }
+
+        /* Interactive Download Card */
         .app-card {
-            display: inline-flex;
+            display: flex;
             flex-direction: column;
             align-items: center;
             text-decoration: none;
@@ -74,7 +83,7 @@
             border: 2px solid #f0f0f0;
             border-radius: 16px;
             padding: 1.5rem;
-            margin-top: 1.5rem;
+            width: 220px;
             cursor: pointer;
             user-select: none;
             transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
@@ -95,25 +104,34 @@
         }
 
         .app-card img {
-            width: 120px;
-            height: 120px;
+            width: 100px;
+            height: 100px;
             object-fit: cover;
-            border-radius: 22px;
+            border-radius: 20px;
             box-shadow: 0 4px 8px rgba(0,0,0,0.12);
             margin-bottom: 1rem;
+            background-color: #eee;
         }
 
         .app-card .app-title {
-            font-size: 1.2rem;
+            font-size: 1rem;
             font-weight: bold;
             color: #1a1a1a;
             margin-bottom: 0.25rem;
+            word-break: break-word;
         }
 
         .app-card .download-label {
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             color: #FD4C00;
             font-weight: 600;
+            margin-top: auto;
+        }
+
+        #loading {
+            font-weight: 500;
+            color: #666;
+            margin-top: 2rem;
         }
 
         /* Footer */
@@ -138,19 +156,100 @@
 
     <main>
         <h2>Available Apps</h2>
-        <p>Click below to download the IPA package directly:</p>
-
-        <!-- Interactive Image Button -->
-        <a href="https://archive.org/download/Adventures_of_Poco_Eco___Lost_Sounds_1.0.0_ios_5.0/Adventures_of_Poco_Eco___Lost_Sounds_1.0.0_ios_5.0.ipa" class="app-card" target="_blank" rel="noopener noreferrer">
-            <img src="pocoeco.png" alt="Adventures of Poco Eco">
-            <span class="app-title">Adventures of Poco Eco</span>
-            <span class="download-label">Download .IPA</span>
-        </a>
+        <p>Apps uploaded to the repository appear below automatically:</p>
+        
+        <div id="loading">Scanning repository for IPAs...</div>
+        <div id="app-grid"></div>
     </main>
 
     <footer>
         <p>&copy; 2026 IPA Market. All rights reserved.</p>
     </footer>
+
+    <script>
+        // ⚙️ CONFIGURATION: Set to your GitHub credentials
+        const GITHUB_USERNAME = 'shaniquachoulupa';
+        const REPO_NAME = 'StinkyLemon.store';
+        const BRANCH = 'main'; // Adjust if your repository uses 'master'
+
+        const apiUrl = `https://api.github.com/repos/${GITHUB_USERNAME}/${REPO_NAME}/contents?ref=${BRANCH}`;
+        const rawBaseUrl = `https://raw.githubusercontent.com/${GITHUB_USERNAME}/${REPO_NAME}/${BRANCH}/`;
+
+        // Helper function to format filenames: Removes .ipa, adds spaces, and Title Cases every word
+        function formatTitle(filename) {
+            // Remove .ipa extension
+            let base = filename.replace(/\.ipa$/i, '');
+
+            // Replace underscores, hyphens, or multiple dots with spaces
+            base = base.replace(/[_.-]+/g, ' ');
+
+            // Separate camelCase or word Boundaries with spaces if needed
+            base = base.replace(/([a-z])([A-Z])/g, '$1 $2');
+
+            // Capitalize the first letter of each word
+            return base.replace(/\w\S*/g, function(txt) {
+                return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase();
+            }).trim();
+        }
+
+        async function loadIPAs() {
+            const grid = document.getElementById('app-grid');
+            const loading = document.getElementById('loading');
+
+            try {
+                const response = await fetch(apiUrl);
+                if (!response.ok) throw new Error('Could not fetch repository contents.');
+                
+                const files = await response.json();
+
+                // Find all .ipa files
+                const ipaFiles = files.filter(file => file.name.endsWith('.ipa'));
+
+                loading.style.display = 'none';
+
+                if (ipaFiles.length === 0) {
+                    grid.innerHTML = '<p>No .ipa files found in the repository yet.</p>';
+                    return;
+                }
+
+                ipaFiles.forEach(file => {
+                    // Extract exact filename without .ipa extension for matching the .png image
+                    const rawBaseName = file.name.slice(0, -4);
+                    
+                    // Format app title for clean visual display
+                    const displayTitle = formatTitle(file.name);
+
+                    // Image source looking for exact match: filename.png
+                    const imageSrc = `${rawBaseUrl}${encodeURIComponent(rawBaseName)}.png`;
+                    
+                    // Direct GitHub download URL for the IPA
+                    const ipaDownloadUrl = `${rawBaseUrl}${encodeURIComponent(file.name)}`;
+
+                    // Create card element
+                    const card = document.createElement('a');
+                    card.className = 'app-card';
+                    card.href = ipaDownloadUrl;
+                    card.target = '_blank';
+                    card.rel = 'noopener noreferrer';
+
+                    card.innerHTML = `
+                        <img src="${imageSrc}" alt="${displayTitle}" onerror="this.src='https://via.placeholder.com/100?text=No+Image'">
+                        <span class="app-title">${displayTitle}</span>
+                        <span class="download-label">Download .IPA</span>
+                    `;
+
+                    grid.appendChild(card);
+                });
+
+            } catch (error) {
+                console.error(error);
+                loading.textContent = 'Error loading apps. Check that your repository is public and contains uploaded files!';
+            }
+        }
+
+        // Run on page load
+        loadIPAs();
+    </script>
 
 </body>
 </html>
